@@ -1,0 +1,1095 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>音符組合轉換練習</title>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      /* 暖橘與深焦糖配色主題（與深藍灰六連音機做區隔） */
+      --primary: #C25E2E;
+      --primary-dark: #9E471E;
+      --primary-soft: #FFF3EB;
+      --primary-border: #F0C4A8;
+      --bg: #FAF7F5;
+      --surface: #FFFFFF;
+      --border: #E8DFD9;
+      --border-strong: #D4C5BB;
+      --text: #2C211B;
+      --text-muted: #6E5A4F;
+      --danger: #B91C1C;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding-bottom: 56px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* 頂部暖橘色橫幅 */
+    .hero-header {
+      background: linear-gradient(135deg, #C25E2E 0%, #9E471E 100%);
+      color: #FFFFFF;
+      text-align: center;
+      padding: 28px 20px 24px;
+    }
+
+    .hero-header h1 {
+      font-size: clamp(1.45rem, 3vw, 2.05rem);
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      margin-bottom: 6px;
+    }
+
+    .hero-header p {
+      font-size: clamp(0.85rem, 1.5vw, 0.95rem);
+      color: rgba(255, 255, 255, 0.9);
+      letter-spacing: 0.03em;
+    }
+
+    /* 置頂控制列 */
+    .control-bar-wrap {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background-color: rgba(250, 247, 245, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+    }
+
+    .control-bar {
+      max-width: 1120px;
+      margin: 0 auto;
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px 20px;
+      box-shadow: 0 2px 10px rgba(158, 71, 30, 0.06);
+    }
+
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .play-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background-color: var(--primary);
+      color: #FFFFFF;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 18px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 0.15s ease, transform 0.1s ease;
+      min-width: 112px;
+    }
+
+    .play-btn:hover {
+      background-color: var(--primary-dark);
+    }
+
+    .play-btn:active {
+      transform: scale(0.98);
+    }
+
+    .play-btn.is-playing {
+      background-color: var(--danger);
+    }
+
+    .play-btn svg {
+      width: 16px;
+      height: 16px;
+      fill: currentColor;
+    }
+
+    .gen-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background-color: var(--primary-soft);
+      color: var(--primary-dark);
+      border: 1.5px solid var(--primary-border);
+      border-radius: 8px;
+      padding: 9px 15px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+    }
+
+    .gen-btn:hover {
+      background-color: #FFE6D5;
+      border-color: var(--primary);
+    }
+
+    .gen-btn:active {
+      transform: scale(0.97);
+    }
+
+    .bpm-control, .vol-control {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .bpm-label {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      min-width: 76px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .bpm-label span {
+      color: var(--primary-dark);
+      font-size: 1.05rem;
+      font-weight: 800;
+    }
+
+    .vol-label {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      min-width: 82px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .vol-label span {
+      color: var(--primary-dark);
+      font-size: 0.92rem;
+      font-weight: 800;
+    }
+
+    .step-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background-color: var(--surface);
+      color: var(--primary-dark);
+      font-size: 0.78rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+      user-select: none;
+    }
+
+    .step-btn:hover {
+      background-color: var(--primary-soft);
+      border-color: var(--primary);
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      background: #E7D8CE;
+      border-radius: 999px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]#bpmSlider {
+      width: 150px;
+    }
+
+    input[type="range"].vol-slider {
+      width: 96px;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      background: var(--primary);
+      border: 2px solid #FFFFFF;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+      cursor: pointer;
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      background: var(--primary);
+      border: 2px solid #FFFFFF;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+      cursor: pointer;
+    }
+
+    .metro-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      user-select: none;
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .metro-toggle input {
+      position: absolute;
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .toggle-track {
+      position: relative;
+      width: 44px;
+      height: 24px;
+      background-color: #D4C5BB;
+      border-radius: 999px;
+      transition: background-color 0.2s ease;
+    }
+
+    .toggle-thumb {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 18px;
+      height: 18px;
+      background-color: #FFFFFF;
+      border-radius: 50%;
+      transition: transform 0.2s ease;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+    }
+
+    .metro-toggle input:checked + .toggle-track {
+      background-color: var(--primary);
+    }
+
+    .metro-toggle input:checked + .toggle-track .toggle-thumb {
+      transform: translateX(20px);
+    }
+
+    /* 主內容區 */
+    .container {
+      max-width: 1120px;
+      margin: 24px auto 0;
+      padding: 0 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .panel {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 2px 10px rgba(44, 33, 27, 0.03);
+    }
+
+    .panel-title {
+      font-size: 0.98rem;
+      font-weight: 800;
+      color: var(--primary-dark);
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .panel-hint {
+      font-size: 0.82rem;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    /* 音符選擇區 */
+    .subdivision-pool {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    @media (max-width: 860px) {
+      .subdivision-pool {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 480px) {
+      .subdivision-pool {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .sub-chip {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 12px 10px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      background-color: #FCF9F7;
+      cursor: pointer;
+      user-select: none;
+      transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .sub-chip input {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .sub-chip.is-checked {
+      background-color: var(--primary-soft);
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(194, 94, 46, 0.14);
+    }
+
+    .sub-chip-name {
+      font-size: 0.92rem;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .sub-chip.is-checked .sub-chip-name {
+      color: var(--primary-dark);
+    }
+
+    .sub-chip-desc {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+
+    /* 4/4 拍樂譜顯示區 */
+    .measure-wrap {
+      display: flex;
+      align-items: stretch;
+      border: 1.5px solid var(--border-strong);
+      border-radius: 12px;
+      background-color: #FFFFFF;
+      padding: 16px 12px;
+      gap: 0;
+      overflow-x: auto;
+    }
+
+    .time-sig {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 0 14px 0 8px;
+      border-right: 2px solid var(--text);
+      font-family: Georgia, "Times New Roman", serif;
+      font-weight: 700;
+      font-size: 1.55rem;
+      line-height: 0.95;
+      color: var(--text);
+      flex-shrink: 0;
+    }
+
+    .beats-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(150px, 1fr));
+      border-right: 4px double var(--text);
+      padding-right: 4px;
+    }
+
+    .beat-cell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 6px 6px;
+      border-right: 1px dashed #E5D9D1;
+    }
+
+    .beat-cell:last-child {
+      border-right: none;
+    }
+
+    .beat-label {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .beat-svg {
+      width: 100%;
+      max-width: 210px;
+      height: 82px;
+      display: block;
+    }
+
+    .beat-type-tag {
+      margin-top: 6px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--primary-dark);
+      background-color: var(--primary-soft);
+      padding: 2px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--primary-border);
+    }
+
+    .status-msg {
+      margin-top: 10px;
+      font-size: 0.85rem;
+      color: var(--danger);
+      font-weight: 700;
+      min-height: 1.2em;
+    }
+
+    .footer-note {
+      text-align: center;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      margin-top: 12px;
+    }
+
+    /* 頁尾品牌 Logo 與版權區 */
+    .site-footer {
+      max-width: 1120px;
+      margin: 36px auto 0;
+      padding: 20px 16px 0;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      text-align: center;
+    }
+
+    .footer-logo-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-decoration: none;
+      opacity: 0.92;
+      transition: opacity 0.15s ease;
+    }
+
+    .footer-logo-link:hover {
+      opacity: 1;
+    }
+
+    .footer-logo-img {
+      max-height: 44px;
+      width: auto;
+      display: block;
+    }
+
+    .footer-copyright {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      letter-spacing: 0.02em;
+    }
+  </style>
+</head>
+<body>
+
+  <header class="hero-header">
+    <h1>音符組合轉換練習</h1>
+    <p>自由勾選音符種類 · 每種音符單一小節最多出現 2 次 · 純聽覺節奏切換訓練</p>
+  </header>
+
+  <div class="control-bar-wrap">
+    <div class="control-bar" role="region" aria-label="節奏播放控制列">
+      <div class="ctrl-group">
+        <button id="playStopBtn" class="play-btn" type="button" aria-pressed="false">
+          <svg id="playStopIcon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M8 5v14l11-7z"></path>
+          </svg>
+          <span id="playStopText">播放</span>
+        </button>
+
+        <button id="generateBtn" class="gen-btn" type="button">
+          ↻ 產生新組合
+        </button>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="bpm-control">
+          <label for="bpmSlider" class="bpm-label">BPM <span id="bpmValue">70</span></label>
+          <button id="bpmDownBtn" class="step-btn" type="button" aria-label="減少 1 BPM">◀</button>
+          <input id="bpmSlider" type="range" min="30" max="120" value="70" step="1" />
+          <button id="bpmUpBtn" class="step-btn" type="button" aria-label="增加 1 BPM">▶</button>
+        </div>
+
+        <label class="metro-toggle" for="metronomeToggle">
+          <input id="metronomeToggle" type="checkbox" checked />
+          <span class="toggle-track"><span class="toggle-thumb"></span></span>
+          <span>節拍器</span>
+        </label>
+
+        <label class="metro-toggle" for="eighthMetroToggle">
+          <input id="eighthMetroToggle" type="checkbox" />
+          <span class="toggle-track"><span class="toggle-thumb"></span></span>
+          <span>八分音符</span>
+        </label>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="vol-control">
+          <label for="metroVolSlider" class="vol-label">節拍器音量 <span id="metroVolValue">80%</span></label>
+          <button id="metroVolDownBtn" class="step-btn" type="button" aria-label="降低節拍器音量">◀</button>
+          <input id="metroVolSlider" class="vol-slider" type="range" min="0" max="100" value="80" step="1" />
+          <button id="metroVolUpBtn" class="step-btn" type="button" aria-label="提高節拍器音量">▶</button>
+        </div>
+
+        <div class="vol-control">
+          <label for="snareVolSlider" class="vol-label">小鼓音量 <span id="snareVolValue">80%</span></label>
+          <button id="snareVolDownBtn" class="step-btn" type="button" aria-label="降低小鼓音量">◀</button>
+          <input id="snareVolSlider" class="vol-slider" type="range" min="0" max="100" value="80" step="1" />
+          <button id="snareVolUpBtn" class="step-btn" type="button" aria-label="提高小鼓音量">▶</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <main class="container">
+    <!-- 音符種類選擇面板 -->
+    <section class="panel" aria-label="選擇要加入組合的音符種類">
+      <div class="panel-title">
+        <span>選擇要練習的音符種類</span>
+        <span class="panel-hint">因為每種最多出現 2 次，4/4 拍至少需勾選 2 種音符</span>
+      </div>
+      <div class="subdivision-pool" id="subdivisionPool"></div>
+      <div id="statusMsg" class="status-msg" role="alert"></div>
+    </section>
+
+    <!-- 4/4 拍隨機組合樂譜區 -->
+    <section class="panel" aria-label="4/4 拍音符組合樂譜">
+      <div class="panel-title">
+        <span>目前小節組合（4/4 拍）</span>
+        <span class="panel-hint">空白鍵可隨時控制播放 / 停止</span>
+      </div>
+
+      <div class="measure-wrap">
+        <div class="time-sig" aria-hidden="true">
+          <span>4</span>
+          <span>4</span>
+        </div>
+        <div class="beats-grid" id="beatsGrid"></div>
+      </div>
+    </section>
+
+    <p class="footer-note">點擊「產生新組合」即可在保持播放或停止狀態下隨機換一組；播放時不會逐顆亮燈，專注訓練內在拍感與聽覺切換。</p>
+  </main>
+
+  <footer class="site-footer" aria-label="網站頁尾">
+    <a class="footer-logo-link" href="https://www.woodshed.tw/" target="_blank" rel="noopener noreferrer" title="前往 木屑音樂教育 Woodshed">
+      <!-- 請確保「木屑音樂教育LOGO-去背.png」與 index.html 放在同一個資料夾（或換成你的圖片公開網址） -->
+      <img class="footer-logo-img" src="木屑音樂教育LOGO-去背.png" alt="木屑音樂教育 Woodshed Logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" />
+      <span style="display:none; font-weight:800; color:#9E471E; font-size:1.05rem; letter-spacing:0.06em;">木屑音樂教育 WOODSHED</span>
+    </a>
+    <p class="footer-copyright">© 2026 木屑 X Woodshed. All rights reserved.</p>
+  </footer>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ============================================================
+      // 1. 定義 6 種音符（每拍內的等分打擊數）
+      // ============================================================
+      const SUBDIVISIONS = [
+        { id: 'quarter',     name: '四分音符', count: 1, desc: '每拍 1 下' },
+        { id: 'eighth',      name: '八分音符', count: 2, desc: '每拍 2 下' },
+        { id: 'triplet',     name: '三連音',   count: 3, desc: '每拍 3 下' },
+        { id: 'sixteenth',   name: '十六分音符', count: 4, desc: '每拍 4 下' },
+        { id: 'sextuplet',   name: '六連音',   count: 6, desc: '每拍 6 下' },
+        { id: 'thirtysecond',name: '三十二分音符', count: 8, desc: '每拍 8 下' }
+      ];
+
+      const SUB_MAP = new Map(SUBDIVISIONS.map(s => [s.id, s]));
+
+      // 預設勾選前 4 種（四分、八分、三連音、十六分）
+      const selectedIds = new Set(['quarter', 'eighth', 'triplet', 'sixteenth']);
+      let currentMeasure = ['quarter', 'eighth', 'triplet', 'sixteenth'];
+
+      // 播放與音量狀態
+      let isPlaying = false;
+      let bpm = 70;
+      let metronomeEnabled = true;
+      let eighthMetroEnabled = false;
+      let metroVolume = 0.8;
+      let snareVolume = 0.8;
+
+      // ============================================================
+      // 2. 渲染音符選擇器（每種最多出現 2 次 -> 至少勾選 2 種）
+      // ============================================================
+      const poolEl = document.getElementById('subdivisionPool');
+      const statusMsgEl = document.getElementById('statusMsg');
+
+      function showStatus(msg) {
+        statusMsgEl.textContent = msg;
+      }
+
+      SUBDIVISIONS.forEach(sub => {
+        const label = document.createElement('label');
+        label.className = 'sub-chip' + (selectedIds.has(sub.id) ? ' is-checked' : '');
+
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.checked = selectedIds.has(sub.id);
+
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'sub-chip-name';
+        nameSpan.textContent = sub.name;
+
+        const descSpan = document.createElement('span');
+        descSpan.className = 'sub-chip-desc';
+        descSpan.textContent = sub.desc;
+
+        checkbox.addEventListener('change', () => {
+          if (!checkbox.checked && selectedIds.size <= 2) {
+            // 因為同一種最多出現 2 次，4 拍至少需要 2 種音符
+            checkbox.checked = true;
+            showStatus('4/4 拍且每種最多 2 次，請至少保留 2 種音符。');
+            return;
+          }
+          showStatus('');
+          if (checkbox.checked) {
+            selectedIds.add(sub.id);
+            label.classList.add('is-checked');
+          } else {
+            selectedIds.delete(sub.id);
+            label.classList.remove('is-checked');
+          }
+        });
+
+        label.appendChild(checkbox);
+        label.appendChild(nameSpan);
+        label.appendChild(descSpan);
+        poolEl.appendChild(label);
+      });
+
+      // ============================================================
+      // 3. 產生 1 小節 4 拍隨機組合（每種最多出現 2 次，不限連續）
+      // ============================================================
+      function generateMeasure() {
+        const pool = Array.from(selectedIds);
+        if (pool.length < 2) {
+          showStatus('請至少勾選 2 種音符。');
+          return;
+        }
+        showStatus('');
+
+        const counts = new Map();
+        const result = [];
+        for (let beat = 0; beat < 4; beat++) {
+          const candidates = pool.filter(id => (counts.get(id) || 0) < 2);
+          const pick = candidates[Math.floor(Math.random() * candidates.length)];
+          result.push(pick);
+          counts.set(pick, (counts.get(pick) || 0) + 1);
+        }
+        currentMeasure = result;
+        renderMeasure();
+      }
+
+      // ============================================================
+      // 4. SVG 記譜繪製（依拍子內的等分數量畫出標準符頭、符槓與連音括號）
+      // ============================================================
+      function createBeatSVG(subId) {
+        const sub = SUB_MAP.get(subId);
+        const n = sub.count;
+        const svgNS = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(svgNS, 'svg');
+        svg.setAttribute('viewBox', '0 0 180 80');
+        svg.setAttribute('class', 'beat-svg');
+        svg.setAttribute('aria-hidden', 'true');
+
+        function el(tag, attrs) {
+          const node = document.createElementNS(svgNS, tag);
+          for (const [k, v] of Object.entries(attrs)) {
+            node.setAttribute(k, v);
+          }
+          return node;
+        }
+
+        const noteY = 62;
+        const stemTopY = 26;
+        const bracketY = 12;
+
+        // 計算每顆音符的 X 座標
+        let xs = [];
+        if (n === 1) {
+          xs = [90];
+        } else {
+          const margin = n >= 8 ? 14 : (n >= 6 ? 18 : 26);
+          const span = 180 - margin * 2;
+          for (let i = 0; i < n; i++) {
+            xs.push(margin + (span * i) / (n - 1));
+          }
+        }
+
+        // 決定符槓層數（1=八分/三連音，2=十六分/六連音，3=三十二分）
+        const beamCount = n === 1 ? 0 : (n <= 3 ? 1 : (n <= 6 ? 2 : 3));
+        const rx = n >= 8 ? 4.3 : (n >= 6 ? 4.8 : 5.5);
+        const ry = n >= 8 ? 3.2 : (n >= 6 ? 3.6 : 4.1);
+        const stemOffset = rx - 0.8;
+
+        // 畫連音括號（三連音 3、六連音 6）
+        if (n === 3 || n === 6) {
+          const leftX = xs[0] - 4;
+          const rightX = xs[n - 1] + 4;
+          svg.appendChild(el('path', {
+            d: `M ${leftX} ${bracketY + 6} L ${leftX} ${bracketY} L ${79} ${bracketY}`,
+            fill: 'none', stroke: '#2C211B', 'stroke-width': 1.25
+          }));
+          svg.appendChild(el('path', {
+            d: `M ${101} ${bracketY} L ${rightX} ${bracketY} L ${rightX} ${bracketY + 6}`,
+            fill: 'none', stroke: '#2C211B', 'stroke-width': 1.25
+          }));
+          const t = el('text', {
+            x: 90, y: bracketY + 4,
+            'text-anchor': 'middle',
+            'font-size': '12',
+            'font-weight': '700',
+            fill: '#2C211B',
+            'font-family': 'Georgia, "Times New Roman", serif'
+          });
+          t.textContent = String(n);
+          svg.appendChild(t);
+        }
+
+        // 畫符槓（全部橫向相連；六連音分為前 3 後 3 兩組，讓閱讀更清晰）
+        if (beamCount > 0) {
+          const beamGroups = n === 6 ? [[0, 2], [3, 5]] : [[0, n - 1]];
+          for (let b = 0; b < beamCount; b++) {
+            const by = stemTopY + b * 6.2;
+            beamGroups.forEach(([startIdx, endIdx]) => {
+              svg.appendChild(el('line', {
+                x1: xs[startIdx] + stemOffset,
+                y1: by,
+                x2: xs[endIdx] + stemOffset,
+                y2: by,
+                stroke: '#2C211B',
+                'stroke-width': 3.2,
+                'stroke-linecap': 'butt'
+              }));
+            });
+          }
+        }
+
+        // 畫每顆符頭與符幹
+        xs.forEach(x => {
+          svg.appendChild(el('ellipse', {
+            cx: x, cy: noteY, rx, ry,
+            transform: `rotate(-20 ${x} ${noteY})`,
+            fill: '#2C211B'
+          }));
+          svg.appendChild(el('line', {
+            x1: x + stemOffset,
+            y1: noteY - 1,
+            x2: x + stemOffset,
+            y2: stemTopY - (beamCount > 0 ? 1.5 : 0),
+            stroke: '#2C211B',
+            'stroke-width': 1.5
+          }));
+        });
+
+        return svg;
+      }
+
+      const beatsGrid = document.getElementById('beatsGrid');
+      function renderMeasure() {
+        beatsGrid.innerHTML = '';
+        currentMeasure.forEach((subId, idx) => {
+          const sub = SUB_MAP.get(subId);
+          const cell = document.createElement('div');
+          cell.className = 'beat-cell';
+
+          const beatLabel = document.createElement('span');
+          beatLabel.className = 'beat-label';
+          beatLabel.textContent = `第 ${idx + 1} 拍`;
+
+          const tag = document.createElement('span');
+          tag.className = 'beat-type-tag';
+          tag.textContent = sub.name;
+
+          cell.appendChild(beatLabel);
+          cell.appendChild(createBeatSVG(subId));
+          cell.appendChild(tag);
+          beatsGrid.appendChild(cell);
+        });
+      }
+
+      renderMeasure();
+
+      // ============================================================
+      // 5. Web Audio API 合成（沿用六連音機調校後的小鼓與節拍器）
+      // ============================================================
+      let audioCtx = null;
+      let noiseBuffer = null;
+      let timerID = null;
+      let currentBeatIndex = 0; // 0 ~ 3
+      let nextBeatTime = 0.0;
+      const LOOKAHEAD_MS = 25.0;
+      const SCHEDULE_AHEAD_TIME = 0.1;
+
+      function ensureAudioContext() {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        if (!noiseBuffer) {
+          const bufferSize = Math.floor(audioCtx.sampleRate * 0.5);
+          noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+          const output = noiseBuffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) {
+            output[i] = Math.random() * 2 - 1;
+          }
+        }
+      }
+
+      function playSnare(time) {
+        if (!audioCtx) return;
+
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = noiseBuffer;
+
+        const noiseFilter = audioCtx.createBiquadFilter();
+        noiseFilter.type = 'bandpass';
+        noiseFilter.frequency.setValueAtTime(1950, time);
+        noiseFilter.Q.setValueAtTime(0.9, time);
+
+        const noiseEnvelope = audioCtx.createGain();
+        noiseEnvelope.gain.setValueAtTime(0.001, time);
+        noiseEnvelope.gain.linearRampToValueAtTime(Math.max(0.001, 0.62 * 0.8 * 0.8 * 0.9 * snareVolume), time + 0.003);
+        noiseEnvelope.gain.exponentialRampToValueAtTime(0.001, time + 0.14);
+
+        noise.connect(noiseFilter);
+        noiseFilter.connect(noiseEnvelope);
+        noiseEnvelope.connect(audioCtx.destination);
+        noise.start(time);
+        noise.stop(time + 0.15);
+
+        const osc = audioCtx.createOscillator();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(290, time);
+        osc.frequency.exponentialRampToValueAtTime(195, time + 0.06);
+
+        const oscEnvelope = audioCtx.createGain();
+        oscEnvelope.gain.setValueAtTime(0.001, time);
+        oscEnvelope.gain.linearRampToValueAtTime(Math.max(0.001, 0.45 * 0.8 * 0.8 * 0.9 * snareVolume), time + 0.002);
+        oscEnvelope.gain.exponentialRampToValueAtTime(0.001, time + 0.085);
+
+        osc.connect(oscEnvelope);
+        oscEnvelope.connect(audioCtx.destination);
+
+        osc.start(time);
+        osc.stop(time + 0.09);
+      }
+
+      function playMetronomeClick(time, type = 'beat') {
+        if (!audioCtx) return;
+
+        const osc = audioCtx.createOscillator();
+        osc.type = 'triangle';
+
+        // 第一拍正拍最高，第 2~4 拍正拍次之，八分音符反拍最低
+        let startFreq = 1750;
+        let endFreq = 1450;
+        let baseGain = 0.68;
+
+        if (type === 'accent') {
+          startFreq = 2400;
+          endFreq = 2000;
+          baseGain = 0.78;
+        } else if (type === 'eighth') {
+          startFreq = 1150;
+          endFreq = 920;
+          baseGain = 0.42;
+        }
+
+        const peakGain = Math.max(0.001, baseGain * 1.2 * metroVolume);
+
+        osc.frequency.setValueAtTime(startFreq, time);
+        osc.frequency.exponentialRampToValueAtTime(endFreq, time + 0.025);
+
+        const gain = audioCtx.createGain();
+        gain.gain.setValueAtTime(0.001, time);
+        gain.gain.linearRampToValueAtTime(peakGain, time + 0.0015);
+        gain.gain.exponentialRampToValueAtTime(0.001, time + 0.04);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(time);
+        osc.stop(time + 0.045);
+      }
+
+      function scheduleBeat(beatIdx, time) {
+        const secondsPerBeat = 60.0 / bpm;
+
+        // 節拍器（第一拍重拍 + 第 2~4 拍正拍 + 選配八分音符反拍）
+        if (metronomeEnabled) {
+          playMetronomeClick(time, beatIdx === 0 ? 'accent' : 'beat');
+        }
+        if (eighthMetroEnabled) {
+          playMetronomeClick(time + secondsPerBeat / 2.0, 'eighth');
+        }
+
+        // 依該拍的音符種類安排小鼓打點
+        const subId = currentMeasure[beatIdx];
+        const sub = SUB_MAP.get(subId);
+        if (sub) {
+          const stepSec = secondsPerBeat / sub.count;
+          for (let i = 0; i < sub.count; i++) {
+            playSnare(time + i * stepSec);
+          }
+        }
+      }
+
+      function scheduler() {
+        while (nextBeatTime < audioCtx.currentTime + SCHEDULE_AHEAD_TIME) {
+          scheduleBeat(currentBeatIndex, nextBeatTime);
+          nextBeatTime += 60.0 / bpm;
+          currentBeatIndex = (currentBeatIndex + 1) % 4;
+        }
+      }
+
+      function startPlayback() {
+        ensureAudioContext();
+        if (isPlaying) return;
+        isPlaying = true;
+        currentBeatIndex = 0;
+        nextBeatTime = audioCtx.currentTime + 0.05;
+        timerID = setInterval(scheduler, LOOKAHEAD_MS);
+        updatePlayUI();
+      }
+
+      function stopPlayback() {
+        isPlaying = false;
+        if (timerID !== null) {
+          clearInterval(timerID);
+          timerID = null;
+        }
+        updatePlayUI();
+      }
+
+      // ============================================================
+      // 6. UI 互動綁定
+      // ============================================================
+      const playStopBtn = document.getElementById('playStopBtn');
+      const playStopIcon = document.getElementById('playStopIcon');
+      const playStopText = document.getElementById('playStopText');
+      const generateBtn = document.getElementById('generateBtn');
+      const bpmSlider = document.getElementById('bpmSlider');
+      const bpmValue = document.getElementById('bpmValue');
+      const bpmDownBtn = document.getElementById('bpmDownBtn');
+      const bpmUpBtn = document.getElementById('bpmUpBtn');
+      const metronomeToggle = document.getElementById('metronomeToggle');
+      const eighthMetroToggle = document.getElementById('eighthMetroToggle');
+      const metroVolSlider = document.getElementById('metroVolSlider');
+      const metroVolValue = document.getElementById('metroVolValue');
+      const metroVolDownBtn = document.getElementById('metroVolDownBtn');
+      const metroVolUpBtn = document.getElementById('metroVolUpBtn');
+      const snareVolSlider = document.getElementById('snareVolSlider');
+      const snareVolValue = document.getElementById('snareVolValue');
+      const snareVolDownBtn = document.getElementById('snareVolDownBtn');
+      const snareVolUpBtn = document.getElementById('snareVolUpBtn');
+
+      function updatePlayUI() {
+        if (isPlaying) {
+          playStopBtn.classList.add('is-playing');
+          playStopBtn.setAttribute('aria-pressed', 'true');
+          playStopText.textContent = '停止';
+          playStopIcon.innerHTML = '<rect x="6" y="6" width="12" height="12" rx="1"></rect>';
+        } else {
+          playStopBtn.classList.remove('is-playing');
+          playStopBtn.setAttribute('aria-pressed', 'false');
+          playStopText.textContent = '播放';
+          playStopIcon.innerHTML = '<path d="M8 5v14l11-7z"></path>';
+        }
+      }
+
+      function setBpm(nextBpm) {
+        const clamped = Math.max(30, Math.min(120, nextBpm));
+        bpm = clamped;
+        bpmSlider.value = String(clamped);
+        bpmValue.textContent = String(clamped);
+      }
+
+      function setMetroVolume(pct) {
+        const clamped = Math.max(0, Math.min(100, pct));
+        metroVolume = clamped / 100;
+        metroVolSlider.value = String(clamped);
+        metroVolValue.textContent = `${clamped}%`;
+      }
+
+      function setSnareVolume(pct) {
+        const clamped = Math.max(0, Math.min(100, pct));
+        snareVolume = clamped / 100;
+        snareVolSlider.value = String(clamped);
+        snareVolValue.textContent = `${clamped}%`;
+      }
+
+      playStopBtn.addEventListener('click', () => (isPlaying ? stopPlayback() : startPlayback()));
+      generateBtn.addEventListener('click', generateMeasure);
+
+      bpmSlider.addEventListener('input', e => setBpm(parseInt(e.target.value, 10)));
+      bpmDownBtn.addEventListener('click', () => setBpm(bpm - 1));
+      bpmUpBtn.addEventListener('click', () => setBpm(bpm + 1));
+
+      metronomeToggle.addEventListener('change', e => { metronomeEnabled = e.target.checked; });
+      eighthMetroToggle.addEventListener('change', e => { eighthMetroEnabled = e.target.checked; });
+
+      metroVolSlider.addEventListener('input', e => setMetroVolume(parseInt(e.target.value, 10)));
+      metroVolDownBtn.addEventListener('click', () => setMetroVolume(Math.round(metroVolume * 100) - 5));
+      metroVolUpBtn.addEventListener('click', () => setMetroVolume(Math.round(metroVolume * 100) + 5));
+
+      snareVolSlider.addEventListener('input', e => setSnareVolume(parseInt(e.target.value, 10)));
+      snareVolDownBtn.addEventListener('click', () => setSnareVolume(Math.round(snareVolume * 100) - 5));
+      snareVolUpBtn.addEventListener('click', () => setSnareVolume(Math.round(snareVolume * 100) + 5));
+
+      // 空白鍵快捷鍵控制播放 / 停止
+      document.addEventListener('keydown', e => {
+        if (e.code === 'Space' && e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') {
+          e.preventDefault();
+          if (isPlaying) {
+            stopPlayback();
+          } else {
+            startPlayback();
+          }
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
