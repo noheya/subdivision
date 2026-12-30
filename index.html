@@ -331,17 +331,11 @@
     /* 音符選擇區 */
     .subdivision-pool {
       display: grid;
-      grid-template-columns: repeat(6, minmax(0, 1fr));
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 10px;
     }
 
-    @media (max-width: 860px) {
-      .subdivision-pool {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-      }
-    }
-
-    @media (max-width: 480px) {
+    @media (max-width: 640px) {
       .subdivision-pool {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
@@ -400,6 +394,66 @@
       padding: 16px 12px;
       gap: 0;
       overflow-x: auto;
+    }
+
+    .measures-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .measure-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 6px;
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: var(--primary-dark);
+    }
+
+    .measure-head .line {
+      flex: 1;
+      height: 1px;
+      background-color: var(--border);
+    }
+
+    .measure-head .sig {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .measure-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .measure-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background-color: var(--surface);
+      color: var(--text);
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .measure-btn:hover:not(:disabled) {
+      background-color: var(--primary-soft);
+      border-color: var(--primary);
+      color: var(--primary-dark);
+    }
+
+    .measure-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
     }
 
     .time-sig {
@@ -582,8 +636,8 @@
     <!-- 音符種類選擇面板 -->
     <section class="panel" aria-label="選擇要加入組合的音符種類">
       <div class="panel-title">
-        <span>選擇要練習的音符種類</span>
-        <span class="panel-hint">因為每種最多出現 2 次，4/4 拍至少需勾選 2 種音符</span>
+        <span>選擇要練習的音符與休止符種類</span>
+        <span class="panel-hint">至少需勾選 1 種音符（不能只選休止符）；單一小節內同一種最多連續出現 2 次</span>
       </div>
       <div class="subdivision-pool" id="subdivisionPool"></div>
       <div id="statusMsg" class="status-msg" role="alert"></div>
@@ -592,17 +646,15 @@
     <!-- 4/4 拍隨機組合樂譜區 -->
     <section class="panel" aria-label="4/4 拍音符組合樂譜">
       <div class="panel-title">
-        <span>目前小節組合（4/4 拍）</span>
-        <span class="panel-hint">空白鍵可隨時控制播放 / 停止</span>
+        <span>目前樂譜組合（4/4 拍）</span>
+        <div class="measure-actions">
+          <button id="addMeasureBtn" class="measure-btn" type="button">+ 增加小節</button>
+          <button id="removeMeasureBtn" class="measure-btn" type="button">- 減少小節</button>
+          <span id="measureInfo" class="panel-hint" style="font-weight: 700;">1 / 4 小節</span>
+        </div>
       </div>
 
-      <div class="measure-wrap">
-        <div class="time-sig" aria-hidden="true">
-          <span>4</span>
-          <span>4</span>
-        </div>
-        <div class="beats-grid" id="beatsGrid"></div>
-      </div>
+      <div id="measuresList" class="measures-list"></div>
     </section>
 
     <p class="footer-note">點擊「產生新組合」即可在保持播放或停止狀態下隨機換一組；播放時不會逐顆亮燈，專注訓練內在拍感與聽覺切換。</p>
@@ -622,22 +674,26 @@
       'use strict';
 
       // ============================================================
-      // 1. 定義 6 種音符（每拍內的等分打擊數）
+      // 1. 定義 6 種音符 + 2 種休止符
       // ============================================================
+      const MAX_MEASURES = 4;
       const SUBDIVISIONS = [
-        { id: 'quarter',     name: '四分音符', count: 1, desc: '每拍 1 下' },
-        { id: 'eighth',      name: '八分音符', count: 2, desc: '每拍 2 下' },
-        { id: 'triplet',     name: '三連音',   count: 3, desc: '每拍 3 下' },
-        { id: 'sixteenth',   name: '十六分音符', count: 4, desc: '每拍 4 下' },
-        { id: 'sextuplet',   name: '六連音',   count: 6, desc: '每拍 6 下' },
-        { id: 'thirtysecond',name: '三十二分音符', count: 8, desc: '每拍 8 下' }
+        { id: 'quarter',      name: '四分音符',   count: 1, isRest: false, desc: '每拍 1 下' },
+        { id: 'eighth',       name: '八分音符',   count: 2, isRest: false, desc: '每拍 2 下' },
+        { id: 'triplet',      name: '三連音',     count: 3, isRest: false, desc: '每拍 3 下' },
+        { id: 'sixteenth',    name: '十六分音符', count: 4, isRest: false, desc: '每拍 4 下' },
+        { id: 'sextuplet',    name: '六連音',     count: 6, isRest: false, desc: '每拍 6 下' },
+        { id: 'thirtysecond', name: '三十二分音符', count: 8, isRest: false, desc: '每拍 8 下' },
+        { id: 'quarter_rest', name: '四分休止符', count: 0, isRest: true,  desc: '整拍留白' },
+        { id: 'eighth_rest',  name: '八分休止符', count: 1, isRest: true,  desc: '前半拍留白' }
       ];
 
       const SUB_MAP = new Map(SUBDIVISIONS.map(s => [s.id, s]));
 
       // 預設勾選前 4 種（四分、八分、三連音、十六分）
       const selectedIds = new Set(['quarter', 'eighth', 'triplet', 'sixteenth']);
-      let currentMeasure = ['quarter', 'eighth', 'triplet', 'sixteenth'];
+      let measureCount = 1;
+      let measures = [['quarter', 'eighth', 'triplet', 'sixteenth']];
 
       // 播放與音量狀態
       let isPlaying = false;
@@ -648,7 +704,7 @@
       let snareVolume = 0.8;
 
       // ============================================================
-      // 2. 渲染音符選擇器（每種最多出現 2 次 -> 至少勾選 2 種）
+      // 2. 渲染音符選擇器（至少勾選 1 種）
       // ============================================================
       const poolEl = document.getElementById('subdivisionPool');
       const statusMsgEl = document.getElementById('statusMsg');
@@ -674,10 +730,12 @@
         descSpan.textContent = sub.desc;
 
         checkbox.addEventListener('change', () => {
-          if (!checkbox.checked && selectedIds.size <= 2) {
-            // 因為同一種最多出現 2 次，4 拍至少需要 2 種音符
+          const isRest = sub.isRest;
+          const remainingNotesCount = Array.from(selectedIds).filter(id => !SUB_MAP.get(id).isRest && id !== sub.id).length;
+
+          if (!checkbox.checked && !isRest && remainingNotesCount < 1) {
             checkbox.checked = true;
-            showStatus('4/4 拍且每種最多 2 次，請至少保留 2 種音符。');
+            showStatus('請至少保留 1 種音符（不能只勾選休止符）。');
             return;
           }
           showStatus('');
@@ -697,34 +755,38 @@
       });
 
       // ============================================================
-      // 3. 產生 1 小節 4 拍隨機組合（每種最多出現 2 次，不限連續）
+      // 3. 產生隨機組合（每種單一小節最多「連續」出現 2 次；種類只有 1 種時放寬以補足 4 拍）
       // ============================================================
-      function generateMeasure() {
+      function generateSingleMeasure() {
         const pool = Array.from(selectedIds);
-        if (pool.length < 2) {
-          showStatus('請至少勾選 2 種音符。');
+        const result = [];
+        for (let beat = 0; beat < 4; beat++) {
+          let candidates = pool;
+          if (beat >= 2 && result[beat - 1] === result[beat - 2] && pool.length > 1) {
+            candidates = pool.filter(id => id !== result[beat - 1]);
+          }
+          const pick = candidates[Math.floor(Math.random() * candidates.length)];
+          result.push(pick);
+        }
+        return result;
+      }
+
+      function generateMeasure() {
+        const hasNonRest = Array.from(selectedIds).some(id => !SUB_MAP.get(id).isRest);
+        if (!hasNonRest) {
+          showStatus('請至少勾選 1 種音符（不能只勾選休止符）。');
           return;
         }
         showStatus('');
-
-        const counts = new Map();
-        const result = [];
-        for (let beat = 0; beat < 4; beat++) {
-          const candidates = pool.filter(id => (counts.get(id) || 0) < 2);
-          const pick = candidates[Math.floor(Math.random() * candidates.length)];
-          result.push(pick);
-          counts.set(pick, (counts.get(pick) || 0) + 1);
-        }
-        currentMeasure = result;
+        measures = Array.from({ length: measureCount }, () => generateSingleMeasure());
         renderMeasure();
       }
 
       // ============================================================
-      // 4. SVG 記譜繪製（依拍子內的等分數量畫出標準符頭、符槓與連音括號）
+      // 4. SVG 記譜繪製（支援音符等分與四分／八分休止符）
       // ============================================================
       function createBeatSVG(subId) {
         const sub = SUB_MAP.get(subId);
-        const n = sub.count;
         const svgNS = 'http://www.w3.org/2000/svg';
         const svg = document.createElementNS(svgNS, 'svg');
         svg.setAttribute('viewBox', '0 0 180 80');
@@ -739,6 +801,57 @@
           return node;
         }
 
+        // 四分休止符 SVG
+        if (subId === 'quarter_rest') {
+          svg.appendChild(el('path', {
+            d: 'M 95 16 L 82 32 L 97 46 C 88 50 83 56 88 64',
+            fill: 'none',
+            stroke: '#2C211B',
+            'stroke-width': 3.4,
+            'stroke-linecap': 'round',
+            'stroke-linejoin': 'round'
+          }));
+          svg.appendChild(el('circle', { cx: 84, cy: 64, r: 3.4, fill: '#2C211B' }));
+          return svg;
+        }
+
+        // 八分休止符 + 後半拍八分音符 SVG
+        if (subId === 'eighth_rest') {
+          // 前半拍：八分休止符
+          svg.appendChild(el('circle', { cx: 56, cy: 36, r: 4, fill: '#2C211B' }));
+          svg.appendChild(el('path', {
+            d: 'M 58 38 C 63 40, 67 37, 68 33 L 58 61',
+            fill: 'none',
+            stroke: '#2C211B',
+            'stroke-width': 2.8,
+            'stroke-linecap': 'round',
+            'stroke-linejoin': 'round'
+          }));
+          // 後半拍：八分音符（附符尾）
+          const x = 124;
+          const noteY = 62;
+          const stemTopY = 26;
+          svg.appendChild(el('ellipse', {
+            cx: x, cy: noteY, rx: 5.5, ry: 4.1,
+            transform: `rotate(-20 ${x} ${noteY})`,
+            fill: '#2C211B'
+          }));
+          const stemX = x + 4.7;
+          svg.appendChild(el('line', {
+            x1: stemX, y1: noteY - 1, x2: stemX, y2: stemTopY,
+            stroke: '#2C211B', 'stroke-width': 1.5
+          }));
+          svg.appendChild(el('path', {
+            d: `M ${stemX} ${stemTopY} C ${stemX + 10} ${stemTopY + 5}, ${stemX + 11} ${stemTopY + 15}, ${stemX + 5} ${stemTopY + 22}`,
+            fill: 'none',
+            stroke: '#2C211B',
+            'stroke-width': 2.0,
+            'stroke-linecap': 'round'
+          }));
+          return svg;
+        }
+
+        const n = sub.count;
         const noteY = 62;
         const stemTopY = 26;
         const bracketY = 12;
@@ -797,14 +910,14 @@
                 x2: xs[endIdx] + stemOffset,
                 y2: by,
                 stroke: '#2C211B',
-                'stroke-width': 3.2,
+                'stroke-width': n >= 8 ? 2.4 : 3.0,
                 'stroke-linecap': 'butt'
               }));
             });
           }
         }
 
-        // 畫每顆符頭與符幹
+        // 畫符頭與符幹
         xs.forEach(x => {
           svg.appendChild(el('ellipse', {
             cx: x, cy: noteY, rx, ry,
@@ -812,38 +925,69 @@
             fill: '#2C211B'
           }));
           svg.appendChild(el('line', {
-            x1: x + stemOffset,
-            y1: noteY - 1,
-            x2: x + stemOffset,
-            y2: stemTopY - (beamCount > 0 ? 1.5 : 0),
+            x1: x + stemOffset, y1: noteY - 1,
+            x2: x + stemOffset, y2: stemTopY - (beamCount > 0 ? 1.2 : 0),
             stroke: '#2C211B',
-            'stroke-width': 1.5
+            'stroke-width': n >= 8 ? 1.25 : 1.5
           }));
         });
 
         return svg;
       }
 
-      const beatsGrid = document.getElementById('beatsGrid');
+      const measuresList = document.getElementById('measuresList');
+      const measureInfo = document.getElementById('measureInfo');
+      const addMeasureBtn = document.getElementById('addMeasureBtn');
+      const removeMeasureBtn = document.getElementById('removeMeasureBtn');
+
       function renderMeasure() {
-        beatsGrid.innerHTML = '';
-        currentMeasure.forEach((subId, idx) => {
-          const sub = SUB_MAP.get(subId);
-          const cell = document.createElement('div');
-          cell.className = 'beat-cell';
+        measureInfo.textContent = `${measureCount} / ${MAX_MEASURES} 小節`;
+        addMeasureBtn.disabled = measureCount >= MAX_MEASURES;
+        removeMeasureBtn.disabled = measureCount <= 1;
 
-          const beatLabel = document.createElement('span');
-          beatLabel.className = 'beat-label';
-          beatLabel.textContent = `第 ${idx + 1} 拍`;
+        measuresList.innerHTML = '';
+        measures.forEach((beats, mIdx) => {
+          const block = document.createElement('div');
 
-          const tag = document.createElement('span');
-          tag.className = 'beat-type-tag';
-          tag.textContent = sub.name;
+          const head = document.createElement('div');
+          head.className = 'measure-head';
+          head.innerHTML = `<span>第 ${mIdx + 1} 小節</span><span class="line"></span><span class="sig">4 / 4</span>`;
+          block.appendChild(head);
 
-          cell.appendChild(beatLabel);
-          cell.appendChild(createBeatSVG(subId));
-          cell.appendChild(tag);
-          beatsGrid.appendChild(cell);
+          const wrap = document.createElement('div');
+          wrap.className = 'measure-wrap';
+
+          const sig = document.createElement('div');
+          sig.className = 'time-sig';
+          sig.setAttribute('aria-hidden', 'true');
+          sig.innerHTML = '<span>4</span><span>4</span>';
+          wrap.appendChild(sig);
+
+          const grid = document.createElement('div');
+          grid.className = 'beats-grid';
+
+          beats.forEach((subId, idx) => {
+            const sub = SUB_MAP.get(subId);
+            const cell = document.createElement('div');
+            cell.className = 'beat-cell';
+
+            const beatLabel = document.createElement('span');
+            beatLabel.className = 'beat-label';
+            beatLabel.textContent = `第 ${idx + 1} 拍`;
+
+            const tag = document.createElement('span');
+            tag.className = 'beat-type-tag';
+            tag.textContent = sub.name;
+
+            cell.appendChild(beatLabel);
+            cell.appendChild(createBeatSVG(subId));
+            cell.appendChild(tag);
+            grid.appendChild(cell);
+          });
+
+          wrap.appendChild(grid);
+          block.appendChild(wrap);
+          measuresList.appendChild(block);
         });
       }
 
@@ -956,19 +1100,34 @@
 
       function scheduleBeat(beatIdx, time) {
         const secondsPerBeat = 60.0 / bpm;
+        const mIdx = Math.floor(beatIdx / 4);
+        const beatInMeasure = beatIdx % 4;
 
-        // 節拍器（第一拍重拍 + 第 2~4 拍正拍 + 選配八分音符反拍）
+        // 節拍器（每小節第一拍重拍 + 第 2~4 拍正拍 + 選配八分音符反拍）
         if (metronomeEnabled) {
-          playMetronomeClick(time, beatIdx === 0 ? 'accent' : 'beat');
+          playMetronomeClick(time, beatInMeasure === 0 ? 'accent' : 'beat');
         }
         if (eighthMetroEnabled) {
           playMetronomeClick(time + secondsPerBeat / 2.0, 'eighth');
         }
 
-        // 依該拍的音符種類安排小鼓打點
-        const subId = currentMeasure[beatIdx];
+        // 依該拍的音符或休止符種類安排小鼓打點
+        const measure = measures[mIdx];
+        if (!measure) return;
+        const subId = measure[beatInMeasure];
+
+        if (subId === 'quarter_rest') {
+          // 四分休止符：整拍留白
+          return;
+        }
+        if (subId === 'eighth_rest') {
+          // 八分休止符：前半拍留白，後半拍打一下
+          playSnare(time + secondsPerBeat / 2.0);
+          return;
+        }
+
         const sub = SUB_MAP.get(subId);
-        if (sub) {
+        if (sub && sub.count > 0) {
           const stepSec = secondsPerBeat / sub.count;
           for (let i = 0; i < sub.count; i++) {
             playSnare(time + i * stepSec);
@@ -978,9 +1137,10 @@
 
       function scheduler() {
         while (nextBeatTime < audioCtx.currentTime + SCHEDULE_AHEAD_TIME) {
+          const totalBeats = measureCount * 4;
           scheduleBeat(currentBeatIndex, nextBeatTime);
           nextBeatTime += 60.0 / bpm;
-          currentBeatIndex = (currentBeatIndex + 1) % 4;
+          currentBeatIndex = (currentBeatIndex + 1) % totalBeats;
         }
       }
 
@@ -1063,30 +1223,40 @@
       playStopBtn.addEventListener('click', () => (isPlaying ? stopPlayback() : startPlayback()));
       generateBtn.addEventListener('click', generateMeasure);
 
-      bpmSlider.addEventListener('input', e => setBpm(parseInt(e.target.value, 10)));
+      addMeasureBtn.addEventListener('click', () => {
+        if (measureCount >= MAX_MEASURES) return;
+        measureCount++;
+        measures.push(generateSingleMeasure());
+        renderMeasure();
+      });
+
+      removeMeasureBtn.addEventListener('click', () => {
+        if (measureCount <= 1) return;
+        measureCount--;
+        measures.pop();
+        if (currentBeatIndex >= measureCount * 4) currentBeatIndex = 0;
+        renderMeasure();
+      });
+
+      bpmSlider.addEventListener('input', (e) => setBpm(parseInt(e.target.value, 10)));
       bpmDownBtn.addEventListener('click', () => setBpm(bpm - 1));
       bpmUpBtn.addEventListener('click', () => setBpm(bpm + 1));
 
-      metronomeToggle.addEventListener('change', e => { metronomeEnabled = e.target.checked; });
-      eighthMetroToggle.addEventListener('change', e => { eighthMetroEnabled = e.target.checked; });
+      metronomeToggle.addEventListener('change', (e) => { metronomeEnabled = e.target.checked; });
+      eighthMetroToggle.addEventListener('change', (e) => { eighthMetroEnabled = e.target.checked; });
 
-      metroVolSlider.addEventListener('input', e => setMetroVolume(parseInt(e.target.value, 10)));
+      metroVolSlider.addEventListener('input', (e) => setMetroVolume(parseInt(e.target.value, 10)));
       metroVolDownBtn.addEventListener('click', () => setMetroVolume(Math.round(metroVolume * 100) - 5));
       metroVolUpBtn.addEventListener('click', () => setMetroVolume(Math.round(metroVolume * 100) + 5));
 
-      snareVolSlider.addEventListener('input', e => setSnareVolume(parseInt(e.target.value, 10)));
+      snareVolSlider.addEventListener('input', (e) => setSnareVolume(parseInt(e.target.value, 10)));
       snareVolDownBtn.addEventListener('click', () => setSnareVolume(Math.round(snareVolume * 100) - 5));
       snareVolUpBtn.addEventListener('click', () => setSnareVolume(Math.round(snareVolume * 100) + 5));
 
-      // 空白鍵快捷鍵控制播放 / 停止
-      document.addEventListener('keydown', e => {
+      document.addEventListener('keydown', (e) => {
         if (e.code === 'Space' && e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') {
           e.preventDefault();
-          if (isPlaying) {
-            stopPlayback();
-          } else {
-            startPlayback();
-          }
+          isPlaying ? stopPlayback() : startPlayback();
         }
       });
     })();
